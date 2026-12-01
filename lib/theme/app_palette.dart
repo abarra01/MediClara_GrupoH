@@ -100,6 +100,61 @@ class AppPalette extends ThemeExtension<AppPalette> {
     bannerAction: Color(0xFF0B4F94), // 6,87:1
   );
 
+  /// Opción «Colores para daltonismo» (Ajustes). Solo cambian los colores de
+  /// estado: el verde/ámbar/rojo estándar, con deuteranopía, deja pendiente y
+  /// error casi iguales (diferencia perceptual ΔE 5,0 en claro y 4,1 en
+  /// oscuro). Esta paleta (azul / ámbar / magenta en claro, azul / amarillo /
+  /// rosa en oscuro) mantiene al menos ΔE 21,7 y 28,3 con protanopía,
+  /// deuteranopía y tritanopía (simulación de Machado et al., 2009).
+  /// Contraste medido igual que el resto: todos ≥ 5,39:1.
+  static final lightColorblind = light._withStates(
+    success: const Color(0xFF1F5FA8), // 6,44:1 / 5,39:1 sobre su contenedor
+    successContainer: const Color(0xFFE2ECF8),
+    pending: const Color(0xFF7A4A00), // 7,48:1 / 6,38:1
+    pendingContainer: const Color(0xFFFBEBD0),
+    error: const Color(0xFFA01C6C), // 7,30:1 / 5,87:1 (blanco encima: 7,30:1)
+    errorContainer: const Color(0xFFF8E0EE),
+  );
+
+  static final darkColorblind = dark._withStates(
+    success: const Color(0xFF6FB6FF), // 7,47:1 / 6,28:1
+    successContainer: const Color(0xFF12304F),
+    pending: const Color(0xFFFFD36E), // 11,27:1 / 9,09:1
+    pendingContainer: const Color(0xFF3A3112),
+    error: const Color(0xFFFF8FB8), // 7,52:1 / 6,66:1
+    errorContainer: const Color(0xFF4A1A30),
+  );
+
+  AppPalette _withStates({
+    required Color success,
+    required Color successContainer,
+    required Color pending,
+    required Color pendingContainer,
+    required Color error,
+    required Color errorContainer,
+  }) =>
+      AppPalette(
+        background: background,
+        surface: surface,
+        text: text,
+        textSecondary: textSecondary,
+        primary: primary,
+        onPrimary: onPrimary,
+        success: success,
+        successContainer: successContainer,
+        pending: pending,
+        pendingContainer: pendingContainer,
+        error: error,
+        errorContainer: errorContainer,
+        border: border,
+        divider: divider,
+        disabledText: disabledText,
+        disabledBackground: disabledBackground,
+        banner: banner,
+        onBanner: onBanner,
+        bannerAction: bannerAction,
+      );
+
   static AppPalette of(BuildContext context) =>
       Theme.of(context).extension<AppPalette>()!;
 

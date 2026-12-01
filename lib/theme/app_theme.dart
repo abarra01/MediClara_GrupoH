@@ -16,6 +16,12 @@ abstract final class AppTheme {
   static ThemeData get light => _build(AppPalette.light, Brightness.light);
   static ThemeData get dark => _build(AppPalette.dark, Brightness.dark);
 
+  /// Con la opción «Colores para daltonismo» activada.
+  static ThemeData get lightColorblind =>
+      _build(AppPalette.lightColorblind, Brightness.light);
+  static ThemeData get darkColorblind =>
+      _build(AppPalette.darkColorblind, Brightness.dark);
+
   static TextTheme _textTheme(AppPalette p) {
     TextStyle s(double size, FontWeight w, {double h = 1.3, Color? c}) =>
         TextStyle(
@@ -64,6 +70,15 @@ abstract final class AppTheme {
     );
     const minButton = Size(Gap.minTarget, 56);
 
+    // Foco de teclado SIEMPRE visible (tema 7: la interfaz debe poder usarse
+    // solo con teclado; en Android, teclado físico/Bluetooth o Switch Access).
+    // Contorno de 3 px del color del texto (contraste > 13:1 en ambos temas),
+    // además del sombreado que Flutter pone por defecto.
+    final focusSide = WidgetStateProperty.resolveWith<BorderSide?>((s) =>
+        s.contains(WidgetState.focused)
+            ? BorderSide(color: p.text, width: 3)
+            : null);
+
     OutlineInputBorder border(Color c, double w) => OutlineInputBorder(
           borderRadius: BorderRadius.circular(Gap.radius),
           borderSide: BorderSide(color: c, width: w),
@@ -99,7 +114,7 @@ abstract final class AppTheme {
           disabledBackgroundColor: p.disabledBackground,
           disabledForegroundColor: p.disabledText,
           iconSize: 24,
-        ),
+        ).copyWith(side: focusSide),
       ),
       outlinedButtonTheme: OutlinedButtonThemeData(
         style: ButtonStyle(
@@ -117,10 +132,15 @@ abstract final class AppTheme {
               s.contains(WidgetState.disabled) ? p.disabledText : p.primary),
           iconColor: WidgetStateProperty.resolveWith((s) =>
               s.contains(WidgetState.disabled) ? p.disabledText : p.primary),
-          side: WidgetStateProperty.resolveWith((s) => BorderSide(
-                color: s.contains(WidgetState.disabled) ? p.border : p.primary,
-                width: 2,
-              )),
+          side: WidgetStateProperty.resolveWith(
+              (s) => s.contains(WidgetState.focused)
+                  ? BorderSide(color: p.text, width: 3)
+                  : BorderSide(
+                      color: s.contains(WidgetState.disabled)
+                          ? p.border
+                          : p.primary,
+                      width: 2,
+                    )),
         ),
       ),
       textButtonTheme: TextButtonThemeData(
@@ -129,14 +149,14 @@ abstract final class AppTheme {
           textStyle: text.labelLarge,
           foregroundColor: p.primary,
           shape: shape,
-        ),
+        ).copyWith(side: focusSide),
       ),
       iconButtonTheme: IconButtonThemeData(
         style: IconButton.styleFrom(
           minimumSize: const Size(Gap.minTarget, Gap.minTarget),
           foregroundColor: p.text,
           iconSize: 26,
-        ),
+        ).copyWith(side: focusSide),
       ),
       floatingActionButtonTheme: FloatingActionButtonThemeData(
         backgroundColor: p.primary,
