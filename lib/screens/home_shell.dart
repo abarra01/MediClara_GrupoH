@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../routes.dart';
+import '../services/reminder_notifications.dart';
 import '../state/app_state.dart';
 import '../theme/app_palette.dart';
 import '../widgets/components.dart';
@@ -92,20 +94,28 @@ class TodayScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final state = AppScope.of(context);
     final t = Theme.of(context).textTheme;
-    final total = state.active.length;
+    final total = state.todayMeds.length; // solo lo que toca HOY
     final done = state.takenCount;
+    final next = state.nextReminder;
 
     Future<void> take(Medication m) async {
       // Revisión cruzada T4: evitar marcar por error una toma lejana.
-      final now = state.clock();
-      final minutesLeft =
-          (m.time.hour * 60 + m.time.minute) - (now.hour * 60 + now.minute);
-      if (minutesLeft > 120) {
+      if (state.needsEarlyConfirm(m)) {
         final ok = await confirmEarly(context, m);
         if (ok != true || !context.mounted) return;
       }
       state.markTaken(m);
+      // Confirmación también por el tacto (tema 2, háptica): útil para quien
+      // no ve la pantalla. Breve y distinta del patrón largo de la alerta.
+      HapticFeedback.mediumImpact();
       showUndoBanner(context, state, m);
+    }
+
+    Future<void> untake(Medication m) async {
+      final ok = await confirmUntake(context, m);
+      if (ok != true || !context.mounted) return;
+      state.undoTaken(m);
+      showInfoBanner(context, '${m.name} vuelve a estar pendiente');
     }
 
     return ListView(
@@ -139,15 +149,28 @@ class TodayScreen extends StatelessWidget {
                         value: total == 0 ? 0 : done / total),
                   ),
                 ),
+                if (next != null) ...[
+                  const SizedBox(height: Gap.s),
+                  _NextReminder(next),
+                ],
               ],
             ),
           ),
         ),
+        if (state.remindersAllowed == false) ...[
+          const SizedBox(height: Gap.m),
+          const _RemindersOff(),
+        ],
+        if (total == 0) ...[
+          const SizedBox(height: Gap.m),
+          const _NoMedsYet(),
+        ],
         const SizedBox(height: Gap.m),
         // Solo para demostrar el recorrido 2 sin esperar a la hora real.
         if (state.nextPending != null)
           OutlinedButton.icon(
-            onPressed: () => Navigator.pushNamed(context, Routes.alert,
+            // Simulación: enseña la alerta, pero no marca ni aplaza nada.
+            onPressed: () => Navigator.pushNamed(context, Routes.alertDemo,
                 arguments: state.nextPending!.id),
             icon: const Icon(Icons.notifications_active_outlined),
             label: const Text('Demostración: simular aviso de toma'),
@@ -160,11 +183,141 @@ class TodayScreen extends StatelessWidget {
             _EmptyMoment(moment)
           else
             for (final m in state.todayAt(moment)) ...[
-              MedicationCard(med: m, onTake: () => take(m)),
+              MedicationCard(
+                  med: m, onTake: () => take(m), onUntake: () => untake(m)),
               const SizedBox(height: Gap.s),
             ],
         ],
+        const SizedBox(height: Gap.m),
+        // Responder a «¿ayer me la tomé?» sin depender de la memoria.
+        OutlinedButton.icon(
+          onPressed: () => Navigator.pushNamed(context, Routes.history),
+          icon: const Icon(Icons.history),
+          label: const Text('Ver días anteriores'),
+        ),
       ],
+    );
+  }
+}
+
+/// «Próximo aviso: hoy a las 22:00 · Atorvastatina». Hace visible lo que la
+/// app hará sola (tema 4, computación ubicua: transparencia ≠ opacidad).
+class _NextReminder extends StatelessWidget {
+  const _NextReminder(this.r);
+  final PlannedReminder r;
+
+  @override
+  Widget build(BuildContext context) {
+    final state = AppScope.of(context);
+    final p = AppPalette.of(context);
+    final t = Theme.of(context).textTheme;
+    final today = state.today();
+    final d = DateTime(r.at.year, r.at.month, r.at.day);
+    final diff =
+        d.difference(DateTime(today.year, today.month, today.day)).inDays;
+    final when = diff == 0
+        ? 'hoy'
+        : diff == 1
+            ? 'mañana'
+            : 'el ${spanishDate(r.at).toLowerCase()}';
+    final name = state.meds.where((m) => m.id == r.medId).firstOrNull?.name;
+    final text = 'Próximo aviso: $when a las '
+        '${hhmm(TimeOfDay.fromDateTime(r.at))}${name == null ? '' : ' · $name'}';
+    // container: TalkBack lo lee como un elemento propio, tras el progreso.
+    return Semantics(
+      container: true,
+      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        ExcludeSemantics(
+            child: Icon(Icons.notifications_active_outlined,
+                color: p.textSecondary, size: 22)),
+        const SizedBox(width: Gap.xs),
+        Expanded(
+            child: Text(text,
+                style: t.bodyMedium!.copyWith(color: p.textSecondary))),
+      ]),
+    );
+  }
+}
+
+/// Si el usuario desactivó los avisos del sistema, se le dice claramente y se
+/// le da una forma de reactivarlos (riesgo 2: no perder una toma).
+class _RemindersOff extends StatelessWidget {
+  const _RemindersOff();
+
+  @override
+  Widget build(BuildContext context) {
+    final state = AppScope.of(context);
+    final p = AppPalette.of(context);
+    final t = Theme.of(context).textTheme;
+    return Container(
+      padding: const EdgeInsets.all(Gap.m),
+      decoration: BoxDecoration(
+        color: p.errorContainer,
+        borderRadius: BorderRadius.circular(Gap.radius),
+        border: Border.all(color: p.error, width: 2),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Semantics(
+            liveRegion: true,
+            child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              ExcludeSemantics(
+                  child: Icon(Icons.notifications_off_outlined,
+                      color: p.error, size: 28)),
+              const SizedBox(width: Gap.s),
+              Expanded(
+                child: Text.rich(TextSpan(children: [
+                  TextSpan(
+                      text: 'Los avisos están desactivados. ',
+                      style: t.titleMedium!.copyWith(color: p.error)),
+                  TextSpan(
+                      text: 'Con la app cerrada no podremos avisarte de tus '
+                          'tomas.',
+                      style: t.bodyLarge!.copyWith(color: p.text)),
+                ])),
+              ),
+            ]),
+          ),
+          const SizedBox(height: Gap.s),
+          FilledButton.icon(
+            onPressed: () async {
+              final ok = await state.askReminders();
+              if (!context.mounted) return;
+              showInfoBanner(
+                  context,
+                  ok
+                      ? 'Avisos activados'
+                      : 'Actívalos en los ajustes del teléfono: Aplicaciones › '
+                          'MediClara › Notificaciones.');
+            },
+            icon: const Icon(Icons.notifications_active_outlined),
+            label: const Text('Activar avisos'),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Estado vacío guiado (tema 1: ayuda contextual sin interrumpir).
+class _NoMedsYet extends StatelessWidget {
+  const _NoMedsYet();
+
+  @override
+  Widget build(BuildContext context) {
+    final p = AppPalette.of(context);
+    return Container(
+      padding: const EdgeInsets.all(Gap.m),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(Gap.radius),
+        border: Border.all(color: p.border, width: 1.5),
+      ),
+      child: Text(
+        'Aún no tienes medicamentos. Pulsa «Añadir medicamento», abajo, '
+        'para añadir el primero.',
+        style: Theme.of(context).textTheme.bodyLarge,
+      ),
     );
   }
 }
@@ -247,7 +400,8 @@ class _CabinetTile extends StatelessWidget {
           leading: Pictogram(med.type),
           title: Text(med.name, style: Theme.of(context).textTheme.titleLarge),
           subtitle: med.active
-              ? Text('${med.type.label} · cada día a las ${hhmm(med.time)}')
+              ? Text('${med.type.label} · ${med.frequencyLabel.toLowerCase()} '
+                  'a las ${hhmm(med.time)}')
               : Row(children: [
                   Icon(Icons.task_alt, size: 20, color: p.textSecondary),
                   const SizedBox(width: 4),
@@ -310,7 +464,7 @@ void _showOptions(BuildContext context, Medication med) {
               },
               icon: const Icon(Icons.delete_outline),
               label: Text('Eliminar tratamiento',
-                  semanticsLabel: 'Eliminar el tratamiento ${med.name}'),
+                  semanticsLabel: 'Eliminar tratamiento: ${med.name}'),
             ),
           ],
         ),
@@ -321,6 +475,35 @@ void _showOptions(BuildContext context, Medication med) {
 
 /// Confirmación al marcar una toma con más de 2 horas de antelación.
 /// La opción segura («No, esperar») es la principal.
+/// Confirmación antes de desmarcar una toma. La opción segura (no cambiar
+/// nada) va primero y destacada, como en «Aún no es la hora» y «Eliminar».
+Future<bool?> confirmUntake(BuildContext context, Medication med) {
+  return showDialog<bool>(
+    context: context,
+    builder: (d) => AlertDialog(
+      title: Text('¿Desmarcar ${med.name}?'),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const Text('Volverá a «Pendiente», como si no te lo hubieras tomado. '
+              'Hazlo solo si lo marcaste por error.'),
+          const SizedBox(height: Gap.l),
+          FilledButton(
+            onPressed: () => Navigator.pop(d, false),
+            child: const Text('No, dejarlo como tomado'),
+          ),
+          const SizedBox(height: Gap.s),
+          OutlinedButton(
+            onPressed: () => Navigator.pop(d, true),
+            child: const Text('Sí, desmarcar'),
+          ),
+        ],
+      ),
+    ),
+  );
+}
+
 Future<bool?> confirmEarly(BuildContext context, Medication med) {
   return showDialog<bool>(
     context: context,

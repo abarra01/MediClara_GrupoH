@@ -71,9 +71,7 @@ class StatusChip extends StatelessWidget {
     final done = med.isTaken;
     final fg = done ? p.success : p.pending;
     final bg = done ? p.successContainer : p.pendingContainer;
-    final label = done
-        ? 'Tomado a las ${hhmm(med.takenAt!)}'
-        : 'Pendiente · ${hhmm(med.time)}';
+    final label = done ? takenLabel(med) : 'Pendiente · ${hhmm(med.time)}';
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
       decoration: BoxDecoration(
@@ -121,9 +119,13 @@ class Pictogram extends StatelessWidget {
 /// Tarjeta de una toma del día. Lectura TalkBack agrupada:
 /// «Paracetamol, 1 pastilla a las 09:00, Pendiente» + botón con nombre propio.
 class MedicationCard extends StatelessWidget {
-  const MedicationCard({super.key, required this.med, required this.onTake});
+  const MedicationCard(
+      {super.key, required this.med, required this.onTake, this.onUntake});
   final Medication med;
   final VoidCallback onTake;
+
+  /// Desmarcar una toma ya hecha (pide confirmación antes).
+  final VoidCallback? onUntake;
 
   @override
   Widget build(BuildContext context) {
@@ -178,8 +180,23 @@ class MedicationCard extends StatelessWidget {
                   onPressed: onTake,
                   icon: const Icon(Icons.check),
                   label: Text('Marcar como tomado',
-                      semanticsLabel: 'Marcar ${med.name} como tomado'),
+                      semanticsLabel: 'Marcar como tomado: ${med.name}'),
                 ),
+              ),
+            ],
+            // Corregir una toma marcada por error cuando el aviso «Deshacer»
+            // ya ha desaparecido. Botón secundario (borde, no relleno) para
+            // que no compita con «Marcar como tomado» de las pendientes.
+            if (med.isTaken && onUntake != null) ...[
+              const SizedBox(height: Gap.s),
+              OutlinedButton.icon(
+                style:
+                    OutlinedButton.styleFrom(minimumSize: const Size(48, 48)),
+                onPressed: onUntake,
+                icon: const Icon(Icons.undo),
+                label: Text('Desmarcar',
+                    semanticsLabel:
+                        'Desmarcar ${med.name}: vuelve a pendiente'),
               ),
             ],
           ],
@@ -189,10 +206,20 @@ class MedicationCard extends StatelessWidget {
   }
 }
 
+/// Texto del estado «Tomado». Si se marcó mucho antes de su hora (p. ej. la
+/// de las 22:00 a las 10:33), se dice para que no parezca un error: la hora
+/// que se guarda es la real, porque es la que importa para no repetir dosis.
+String takenLabel(Medication m) {
+  final at = 'Tomado a las ${hhmm(m.takenAt!)}';
+  return AppState.takenEarly(m)
+      ? '$at, antes de su hora (${hhmm(m.time)})'
+      : at;
+}
+
 /// Frase que anuncia TalkBack para una toma.
 String _spoken(Medication m) {
   final note = m.note != null ? ', ${m.note}' : '';
-  final state = m.isTaken ? 'Tomado a las ${hhmm(m.takenAt!)}' : 'Pendiente';
+  final state = m.isTaken ? takenLabel(m) : 'Pendiente';
   return '${m.name}: ${m.dose} a las ${hhmm(m.time)}$note. $state.';
 }
 
@@ -205,7 +232,10 @@ void showUndoBanner(BuildContext context, AppState state, Medication med) {
   final messenger = ScaffoldMessenger.of(context);
   final p = AppPalette.of(context);
   final token = ++_bannerToken;
-  messenger.hideCurrentMaterialBanner();
+  // Si ya había un aviso, se retira al instante (sin animación): con
+  // varias alertas seguidas, animar la salida y la entrada a la vez
+  // descuadraba el aviso.
+  messenger.removeCurrentMaterialBanner();
   messenger.showMaterialBanner(MaterialBanner(
     backgroundColor: p.banner,
     leading: Icon(Icons.check_circle, color: p.onBanner, size: 28),
@@ -239,7 +269,7 @@ void showUndoBanner(BuildContext context, AppState state, Medication med) {
       TextButton(
         style: TextButton.styleFrom(foregroundColor: p.bannerAction),
         onPressed: messenger.hideCurrentMaterialBanner,
-        child: const Text('Cerrar', semanticsLabel: 'Cerrar el aviso'),
+        child: const Text('Cerrar', semanticsLabel: 'Cerrar aviso'),
       ),
     ],
   ));
@@ -256,7 +286,7 @@ void showInfoBanner(BuildContext context, String message) {
   final messenger = ScaffoldMessenger.of(context);
   final p = AppPalette.of(context);
   final token = ++_bannerToken;
-  messenger.hideCurrentMaterialBanner();
+  messenger.removeCurrentMaterialBanner();
   messenger.showMaterialBanner(MaterialBanner(
     backgroundColor: p.banner,
     leading: Icon(Icons.info_outline, color: p.onBanner, size: 28),
@@ -279,4 +309,25 @@ void showInfoBanner(BuildContext context, String message) {
   Timer(const Duration(seconds: 10), () {
     if (token == _bannerToken) messenger.hideCurrentMaterialBanner();
   });
+}
+
+/// Controles hechos a medida (tarjetas con InkWell): les da el mismo foco de
+/// teclado visible que a los botones del tema. `builder` recibe si tiene el
+/// foco y el callback que hay que pasar a `InkWell.onFocusChange`.
+class FocusHighlight extends StatefulWidget {
+  const FocusHighlight({super.key, required this.builder});
+  final Widget Function(
+          BuildContext context, bool focused, ValueChanged<bool> onFocusChange)
+      builder;
+
+  @override
+  State<FocusHighlight> createState() => _FocusHighlightState();
+}
+
+class _FocusHighlightState extends State<FocusHighlight> {
+  bool _focused = false;
+
+  @override
+  Widget build(BuildContext context) =>
+      widget.builder(context, _focused, (f) => setState(() => _focused = f));
 }

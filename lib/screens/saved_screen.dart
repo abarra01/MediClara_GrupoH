@@ -17,7 +17,16 @@ class SavedScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = AppPalette.of(context);
     final t = Theme.of(context).textTheme;
-    final m = AppScope.of(context).byId(medId);
+    final state = AppScope.of(context);
+    final m = state.byId(medId);
+    // Con «varias veces al día» se guardan varias tomas: se muestran todas.
+    final saved = state.lastSaved.contains(medId)
+        ? [for (final id in state.lastSaved) state.byId(id)]
+        : [m];
+    final times = (saved.map((x) => x.time).toList()
+          ..sort((a, b) => (a.hour * 60 + a.minute) - (b.hour * 60 + b.minute)))
+        .map(hhmm)
+        .join(', ');
 
     Widget row(String k, String v) => Padding(
           padding: const EdgeInsets.symmetric(vertical: 4),
@@ -71,7 +80,8 @@ class SavedScreen extends StatelessWidget {
                         children: [
                           row('Nombre', m.name),
                           row('Tipo', m.type.label),
-                          row('Hora', hhmm(m.time)),
+                          row(saved.length == 1 ? 'Hora' : 'Horas', times),
+                          row('Días', m.frequencyLabel),
                           row('Cantidad', m.dose),
                         ],
                       ),
