@@ -2,6 +2,7 @@
 2. «Nombre: Enalapril»
 3. «Tipo: Pastilla»
 4. «Hora: 08:00»
-5. «Cantidad: 1 pastilla»
-6. «Ver medicación de hoy» — botón
-7. «Añadir otro» — botón
+5. «Días: Todos los días»
+6. «Cantidad: 1 pastilla»
+7. «Ver medicación de hoy» — botón
+8. «Añadir otro» — botón

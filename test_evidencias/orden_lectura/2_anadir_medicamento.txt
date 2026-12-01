@@ -6,6 +6,17 @@
 6. «Tipo: Pastilla» — botón, seleccionado
 7. «Tipo: Jarabe» — botón
 8. «Tipo: Inyección» — botón
-9. «Hora de la toma 09:00. Pulsa para cambiar la hora Te avisaremos con sonido, vibración y un mensaje en pantalla.» — botón
-10. «Cantidad en cada toma (obligatorio), 1 pastilla» — campo de texto
-11. «Guardar medicamento» — botón
+9. «¿Qué días lo tomas?»
+10. «Todos los días» — pulsable
+11. «Un día sí y otro no» — pulsable
+12. «Algunos días de la semana» — pulsable
+13. «Hora de la toma»
+14. «09:00. Pulsa para cambiar la hora» — botón
+15. «Te avisaremos con sonido, vibración y un mensaje en pantalla.»
+16. «O elige uno o varios momentos del día:»
+17. «Mañana · 09:00» — botón, seleccionado
+18. «Tarde · 15:00» — botón
+19. «Noche · 21:00» — botón
+20. «Añadir otra hora» — botón
+21. «Cantidad en cada toma (obligatorio), 1 pastilla» — campo de texto
+22. «Guardar medicamento» — botón

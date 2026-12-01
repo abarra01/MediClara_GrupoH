@@ -7,6 +7,7 @@
 // Resultado: test_evidencias/orden_lectura/<pantalla>.txt
 
 import 'dart:io';
+import 'dart:ui';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mediclara/routes.dart';
 
@@ -24,12 +25,15 @@ void main() {
     '4_alerta_de_toma': Routes.alert,
     '5_mi_botiquin': Routes.cabinet,
     '6_ajustes': Routes.settings,
+    '7_dias_anteriores': Routes.history,
   };
 
   for (final e in screens.entries) {
     testWidgets('orden de lectura ${e.key}', (t) async {
       final h = t.ensureSemantics();
-      await pumpApp(t, route: e.value);
+      // Pantalla alta: Flutter solo construye lo que está cerca de la vista y
+      // la lista de hoy ya no cabe entera; TalkBack sí la recorre completa.
+      await pumpApp(t, route: e.value, size: const Size(412, 1600));
       final lines = readingOrder(t);
       final dir = Directory('test_evidencias/orden_lectura')
         ..createSync(recursive: true);

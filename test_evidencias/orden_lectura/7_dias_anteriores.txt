@@ -1,0 +1,4 @@
+1. «Atrás» — botón
+2. «Días anteriores» — encabezado
+3. «Lo que marcaste como tomado cada día.»
+4. «Todavía no hay días anteriores. Mañana podrás ver aquí lo que te tomaste hoy.»
