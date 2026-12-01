@@ -12,6 +12,15 @@ dependencies:
   # Textos del sistema (botón Atrás, selector de hora...) en español para TalkBack.
   flutter_localizations:
     sdk: flutter
+  # Guarda tratamientos, tomas y ajustes SOLO en el dispositivo
+  # (RNF-O02 sin conexión, RNF-O03 datos de salud en local).
+  shared_preferences: ^2.5.6
+  # Versión Java pura: las 2.5.x usan `jni`, que exige CMake y NDK para compilar.
+  shared_preferences_android: ">=2.3.4 <2.5.0"
+  # Avisos de toma con la app cerrada o el móvil bloqueado (RF-05).
+  # 22.x: compileSdk 36 (la 23 exige 37, que no está en el SDK).
+  flutter_local_notifications: ^22.3.3
+  timezone: ^0.11.0
 
 dev_dependencies:
   flutter_test:

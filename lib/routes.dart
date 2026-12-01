@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'screens/add_medication_screen.dart';
 import 'screens/dose_alert_screen.dart';
+import 'screens/history_screen.dart';
 import 'screens/home_shell.dart';
 import 'screens/saved_screen.dart';
 import 'screens/settings_screen.dart';
@@ -22,7 +23,9 @@ abstract final class Routes {
   static const addWithError = '/anadir-error'; // solo evidencias
   static const saved = '/guardado';
   static const alert = '/alerta';
+  static const alertDemo = '/alerta-demo'; // «Demostración»: no marca nada
   static const settings = '/ajustes';
+  static const history = '/dias-anteriores';
 
   static Route<dynamic> onGenerate(RouteSettings s) {
     Widget page(BuildContext context) {
@@ -38,10 +41,14 @@ abstract final class Routes {
         case saved:
           return SavedScreen(medId: id ?? state.active.first.id);
         case alert:
+        case alertDemo:
           return DoseAlertScreen(
-              medId: id ?? (state.nextPending ?? state.active.first).id);
+              medId: id ?? (state.nextPending ?? state.active.first).id,
+              demo: s.name == alertDemo);
         case settings:
           return const SettingsScreen();
+        case history:
+          return const HistoryScreen();
         default:
           return const HomeShell();
       }
@@ -50,7 +57,7 @@ abstract final class Routes {
     // La alerta se presenta como diálogo a pantalla completa.
     return MaterialPageRoute(
       settings: s,
-      fullscreenDialog: s.name == alert,
+      fullscreenDialog: s.name == alert || s.name == alertDemo,
       builder: page,
     );
   }
