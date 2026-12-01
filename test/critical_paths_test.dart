@@ -64,6 +64,8 @@ void main() {
   testWidgets('R1 · Añadir: un error no borra lo ya escrito (RF-02 / RNF-O04)',
       (t) async {
     final s = await pumpApp(t, route: Routes.add);
+    await t.ensureVisible(find.byType(TextField).last);
+    await t.pumpAndSettle();
     await t.enterText(find.byType(TextField).last, '2 pastillas');
     await t.tap(find.text('Guardar medicamento'));
     await t.pumpAndSettle();

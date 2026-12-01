@@ -26,7 +26,7 @@ void main() {
             'Enalapril: 1 pastilla a las 08:00, para la tensión. Tomado a las 08:05.'),
         findsOneWidget);
     // El botón dice a qué medicamento afecta.
-    expect(find.bySemanticsLabel('Marcar Paracetamol como tomado'),
+    expect(find.bySemanticsLabel('Marcar como tomado: Paracetamol'),
         findsOneWidget);
     h.dispose();
   });
@@ -41,7 +41,7 @@ void main() {
     expect(at('Medicación de hoy'), lessThan(at('tomas hechas hoy')));
     expect(at('tomas hechas hoy'), lessThan(at('«Mañana»')));
     expect(at('«Mañana»'), lessThan(at('Paracetamol:')));
-    expect(at('Paracetamol:'), lessThan(at('Marcar Paracetamol')));
+    expect(at('Paracetamol:'), lessThan(at('Marcar como tomado: Paracetamol')));
     expect(at('«Tarde»'), lessThan(at('«Noche»')));
     expect(at('«Noche»'), lessThan(at('Atorvastatina:')));
     h.dispose();
@@ -55,8 +55,8 @@ void main() {
     final order = readingOrder(t).join('\n');
     expect(order.indexOf('Avisos con sonido'),
         lessThan(order.indexOf('Sonido de la alarma')));
-    expect(find.bySemanticsLabel('Cambiar el sonido de la alarma'),
-        findsOneWidget);
+    expect(
+        find.bySemanticsLabel('Cambiar sonido de la alarma'), findsOneWidget);
     h.dispose();
   });
 
@@ -75,16 +75,16 @@ void main() {
       (t) async {
     final s = await pumpApp(t);
     await t.scrollUntilVisible(
-        find.bySemanticsLabel('Marcar Atorvastatina como tomado'), 200);
+        find.bySemanticsLabel('Marcar como tomado: Atorvastatina'), 200);
     await t.pumpAndSettle();
-    await t.tap(find.bySemanticsLabel('Marcar Atorvastatina como tomado'));
+    await t.tap(find.bySemanticsLabel('Marcar como tomado: Atorvastatina'));
     await t.pumpAndSettle();
     expect(find.text('Aún no es la hora'), findsOneWidget);
     await t.tap(find.text('No, esperar'));
     await t.pumpAndSettle();
     expect(s.byId(3).isTaken, isFalse);
 
-    await t.tap(find.bySemanticsLabel('Marcar Atorvastatina como tomado'));
+    await t.tap(find.bySemanticsLabel('Marcar como tomado: Atorvastatina'));
     await t.pumpAndSettle();
     await t.tap(find.text('Sí, ya lo he tomado'));
     await t.pumpAndSettle();
@@ -106,7 +106,7 @@ void main() {
 
   testWidgets('Una toma a su hora se marca sin preguntar', (t) async {
     final s = await pumpApp(t);
-    await t.tap(find.bySemanticsLabel('Marcar Paracetamol como tomado'));
+    await t.tap(find.bySemanticsLabel('Marcar como tomado: Paracetamol'));
     await t.pumpAndSettle();
     expect(find.text('Aún no es la hora'), findsNothing);
     expect(s.byId(2).isTaken, isTrue);
@@ -120,7 +120,7 @@ void main() {
         const FakeAccessibilityFeatures(accessibleNavigation: true);
     addTearDown(t.platformDispatcher.clearAccessibilityFeaturesTestValue);
     await pumpApp(t);
-    await t.tap(find.bySemanticsLabel('Marcar Paracetamol como tomado'));
+    await t.tap(find.bySemanticsLabel('Marcar como tomado: Paracetamol'));
     await t.pumpAndSettle();
     await t.pump(const Duration(seconds: 30));
     expect(find.text('Deshacer'), findsOneWidget);
@@ -131,9 +131,9 @@ void main() {
   testWidgets('Diálogo de toma adelantada al 200 %, sin desbordes', (t) async {
     await pumpApp(t, systemTextScale: 2.0);
     await t.scrollUntilVisible(
-        find.bySemanticsLabel('Marcar Atorvastatina como tomado'), 200);
+        find.bySemanticsLabel('Marcar como tomado: Atorvastatina'), 200);
     await t.pumpAndSettle();
-    await t.tap(find.bySemanticsLabel('Marcar Atorvastatina como tomado'));
+    await t.tap(find.bySemanticsLabel('Marcar como tomado: Atorvastatina'));
     await t.pumpAndSettle();
     expect(find.text('Aún no es la hora'), findsOneWidget);
     expect(t.takeException(), isNull);
@@ -154,7 +154,8 @@ void main() {
     expect(t.takeException(), isNull);
   });
 
-  testWidgets('Navegación predecible: cada acción lleva a donde dice', (t) async {
+  testWidgets('Navegación predecible: cada acción lleva a donde dice',
+      (t) async {
     await pumpApp(t);
     await t.tap(find.text('Añadir medicamento'));
     await t.pumpAndSettle();
@@ -176,8 +177,8 @@ void main() {
       (t) async {
     final h = t.ensureSemantics();
     await pumpApp(t, route: Routes.addWithError);
-    final field = readingOrder(t)
-        .firstWhere((l) => l.contains('Nombre del medicamento'));
+    final field =
+        readingOrder(t).firstWhere((l) => l.contains('Nombre del medicamento'));
     expect('Falta el nombre'.allMatches(field).length, 1,
         reason: 'ni repetido como «pista» ni como elemento suelto: $field');
     h.dispose();
@@ -186,6 +187,8 @@ void main() {
   testWidgets('Si solo falla la cantidad, el foco va a ese campo', (t) async {
     await pumpApp(t, route: Routes.add);
     await t.enterText(find.byType(TextField).first, 'Ibuprofeno');
+    await t.ensureVisible(find.byType(TextField).last);
+    await t.pumpAndSettle();
     await t.enterText(find.byType(TextField).last, '');
     await t.tap(find.text('Guardar medicamento'));
     await t.pumpAndSettle();
@@ -202,9 +205,9 @@ void main() {
         const FakeAccessibilityFeatures(accessibleNavigation: true);
     addTearDown(t.platformDispatcher.clearAccessibilityFeaturesTestValue);
     final s = await pumpApp(t);
-    await t.tap(find.bySemanticsLabel('Marcar Paracetamol como tomado'));
+    await t.tap(find.bySemanticsLabel('Marcar como tomado: Paracetamol'));
     await t.pumpAndSettle();
-    await t.tap(find.bySemanticsLabel('Cerrar el aviso'));
+    await t.tap(find.bySemanticsLabel('Cerrar aviso'));
     await t.pumpAndSettle();
     expect(find.byType(MaterialBanner), findsNothing);
     expect(s.byId(2).isTaken, isTrue, reason: 'cerrar no deshace la toma');

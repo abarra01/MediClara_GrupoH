@@ -22,12 +22,19 @@ const screens = {
 void main() {
   setUpAll(loadAppFonts);
 
-  for (final dark in [false, true]) {
-    final theme = dark ? 'oscuro' : 'claro';
+  // También con la opción «Colores para daltonismo» (paleta alternativa).
+  for (final (dark, colorblind) in [
+    (false, false),
+    (true, false),
+    (false, true),
+    (true, true),
+  ]) {
+    final theme = '${dark ? 'oscuro' : 'claro'}'
+        '${colorblind ? ' + colores para daltonismo' : ''}';
     for (final e in screens.entries) {
       testWidgets('${e.key} · tema $theme · guías de accesibilidad', (t) async {
         final handle = t.ensureSemantics();
-        await pumpApp(t, route: e.value, dark: dark);
+        await pumpApp(t, route: e.value, dark: dark, colorblind: colorblind);
 
         // RNF-A01: área táctil mínima 48×48 en Android.
         await expectLater(t, meetsGuideline(androidTapTargetGuideline));
@@ -36,12 +43,17 @@ void main() {
         handle.dispose();
       });
 
-      testWidgets('${e.key} · tema $theme · contraste de todos los textos', (t) async {
+      testWidgets('${e.key} · tema $theme · contraste de todos los textos',
+          (t) async {
         final handle = t.ensureSemantics();
         // Pantalla alta para que ningún texto quede cortado por el borde de la
         // lista: la guía mide el rectángulo completo del texto y, si está
         // recortado, mezcla el color de lo que hay encima (falso positivo).
-        await pumpApp(t, route: e.value, dark: dark, size: const Size(412, 1800));
+        await pumpApp(t,
+            route: e.value,
+            dark: dark,
+            colorblind: colorblind,
+            size: const Size(412, 1800));
         // RNF-A02: contraste de texto (4,5:1 normal, 3:1 grande).
         await expectLater(t, meetsGuideline(textContrastGuideline));
         handle.dispose();

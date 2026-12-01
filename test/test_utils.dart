@@ -35,6 +35,7 @@ Future<AppState> pumpApp(
   WidgetTester tester, {
   String route = '/',
   bool dark = false,
+  bool colorblind = false,
   VisionSim sim = VisionSim.none,
   double systemTextScale = 1.0,
   AppState? state,
@@ -50,6 +51,7 @@ Future<AppState> pumpApp(
   if (dark) s.themeMode = ThemeMode.dark;
   if (!dark) s.themeMode = ThemeMode.light;
   s.simulation = sim;
+  if (colorblind) s.colorblind = true;
   await tester.pumpWidget(MediClaraApp(state: s, initialRoute: route));
   await tester.pumpAndSettle();
   return s;
